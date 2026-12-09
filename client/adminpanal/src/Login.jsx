@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios"; // 1. Axios import kiya
+import axios from "axios";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -8,7 +8,6 @@ export default function Login() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  // Form submit function ko async banaya
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -17,28 +16,25 @@ export default function Login() {
       return;
     }
 
+    const apiBaseUrl = import.meta.env.VITE_APIBASEURL;
+
     try {
-      // 2. Backend API ko data bheja
       const response = await axios.post(`${apiBaseUrl}admin/login`, {
         email: email,
         password: password,
       });
 
-      // 3. Backend ka response check kiya
       if (response.data.status === 1) {
-        // Token aur data ko localStorage me save kiya
         localStorage.setItem("adminToken", response.data.token);
         localStorage.setItem("adminData", JSON.stringify(response.data.admin));
 
         setError("");
-        // Home ya Dashboard page par bhej diya
         navigate("/home");
       } else {
-        // Agar backend bole ki password/email galat hai
         setError(response.data.message);
       }
     } catch (err) {
-      // Agar backend server band ho ya network error aaye
+      console.error("Login Error:", err);
       setError("Server connect nahi ho pa raha hai!");
     }
   };
@@ -59,7 +55,6 @@ export default function Login() {
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Error aane par laal rang me dikhega */}
           {error && <p className="text-red-500 text-sm font-medium">{error}</p>}
 
           <div>
@@ -68,6 +63,7 @@ export default function Login() {
             </label>
             <input
               type="email"
+              autoComplete="email"
               placeholder="Enter Email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -83,6 +79,7 @@ export default function Login() {
             </div>
             <input
               type="password"
+              autoComplete="current-password"
               placeholder="Enter Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
