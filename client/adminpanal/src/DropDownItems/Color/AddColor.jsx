@@ -20,7 +20,7 @@ const AddColors = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     let obj = {
-      name,
+      name, 
       code,
       order
     }

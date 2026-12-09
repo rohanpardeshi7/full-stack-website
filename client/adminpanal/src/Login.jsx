@@ -19,7 +19,7 @@ export default function Login() {
 
     try {
       // 2. Backend API ko data bheja
-      const response = await axios.post("http://localhost:8000/admin/login", {
+      const response = await axios.post(`${apiBaseUrl}admin/login`, {
         email: email,
         password: password,
       });

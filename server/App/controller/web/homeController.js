@@ -7,7 +7,7 @@ let homeController = {
     review: ()=>{
 
     },
-    homeProduct: async (rew,res)=>{
+    homeProduct: async (req,res)=>{
         let data = await productModel
         .find()
         .populate('parant', 'name')
