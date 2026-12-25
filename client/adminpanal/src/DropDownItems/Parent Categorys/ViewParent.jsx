@@ -1,40 +1,47 @@
 import React, { useEffect, useState } from 'react';
 import { IoFilter, IoPencil } from 'react-icons/io5';
-import { FiSearch, FiTrash2, FiToggleLeft } from 'react-icons/fi';
+import { FiSearch, FiTrash2, FiToggleLeft, FiPlus } from 'react-icons/fi';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
+import { ToastContainer, toast } from 'react-toastify';
 
 function CategoryTable() {
   const [showSearch, setShowSearch] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState('');
   const [data, setData] = useState([]);
   const [ids, setIds] = useState([]);
-  const [path, setPath] = useState("")
+  const [path, setPath] = useState('');
 
-  let apibaseurl = import.meta.env.VITE_APIBASEURL;
+  const apibaseurl = import.meta.env.VITE_APIBASEURL;
 
-  let getCategory = () => {
-    axios.get(`${apibaseurl}category/view`)
+  const getCategory = () => {
+    axios
+      .get(`${apibaseurl}admin/category/view`)
       .then((res) => res.data)
       .then((finalRes) => {
         if (finalRes.status) {
           setData(Array.isArray(finalRes.data) ? finalRes.data : []);
-          setPath(finalRes.path)
+          setPath(finalRes.path || '');
+          setIds([]);
         }
       })
-      .catch((err) => console.error("Error fetching categories:", err));
+      .catch((err) => console.error('Error fetching categories:', err));
   };
 
   useEffect(() => {
     getCategory();
   }, []);
 
-  // Checkbox logic
+  const filteredCategories = data.filter((cat) =>
+    cat.name?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   const getCheckValue = (e) => {
-    let checkValue = e.target.value;
+    const checkValue = e.target.value;
     if (e.target.checked) {
-      setIds([...ids, checkValue]);
+      setIds((prev) => [...prev, checkValue]);
     } else {
-      setIds(ids.filter((v) => v !== checkValue));
+      setIds((prev) => prev.filter((v) => v !== checkValue));
     }
   };
 
@@ -46,14 +53,55 @@ function CategoryTable() {
     }
   };
 
-  // Dynamic filter logic
-  const filteredCategories = data.filter(cat =>
-    cat.name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleStatusChange = () => {
+    if (!ids.length) {
+      toast.warning('Please select at least one category');
+      return;
+    }
+
+    axios
+      .post(`${apibaseurl}admin/category/changestatus`, { ids })
+      .then((res) => res.data)
+      .then((finalRes) => {
+        if (finalRes.status) {
+          toast.success('Category status updated');
+          getCategory();
+        }
+      })
+      .catch((err) => {
+        console.error('Error updating status:', err);
+        toast.error('Failed to update status');
+      });
+  };
+
+  const handleBulkDelete = () => {
+    if (!ids.length) {
+      toast.warning('Please select at least one category');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete ${ids.length} selected category(s)?`
+    );
+    if (!confirmed) return;
+
+    axios
+      .post(`${apibaseurl}admin/category/multidelete`, { ids })
+      .then((res) => res.data)
+      .then((finalRes) => {
+        if (finalRes.status) {
+          toast.success('Selected categories deleted');
+          getCategory();
+        }
+      })
+      .catch((err) => {
+        console.error('Error deleting categories:', err);
+        toast.error('Failed to delete categories');
+      });
+  };
 
   return (
     <div className="max-w-9xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-xl mt-6 overflow-hidden select-none">
-
       {/* Dynamic Search / Filter Bar */}
       {showSearch && (
         <div className="bg-slate-50 p-4 border-b border-slate-100 transition-all duration-300">
@@ -74,11 +122,21 @@ function CategoryTable() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-900 text-white px-6 py-4 gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight">View Category List 📁</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Manage your application dynamic categories</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Manage your application dynamic categories
+          </p>
         </div>
 
         {/* Action Buttons Header */}
         <div className="flex items-center flex-wrap gap-2.5 w-full sm:w-auto justify-end">
+          <Link
+            to="/add-category"
+            className="flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
+          >
+            <FiPlus size={14} />
+            Add Category
+          </Link>
+
           <button
             type="button"
             onClick={() => setShowSearch(!showSearch)}
@@ -88,16 +146,18 @@ function CategoryTable() {
             Filter
           </button>
 
-          <button
+          {/* <button
             type="button"
+            onClick={handleStatusChange}
             className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
           >
             <FiToggleLeft size={14} />
             Change Status
-          </button>
+          </button> */}
 
           <button
             type="button"
+            onClick={handleBulkDelete}
             className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
           >
             <FiTrash2 size={14} />
@@ -115,7 +175,10 @@ function CategoryTable() {
                 <input
                   type="checkbox"
                   onChange={allSelect}
-                  checked={filteredCategories.length > 0 && ids.length === filteredCategories.length}
+                  checked={
+                    filteredCategories.length > 0 &&
+                    ids.length === filteredCategories.length
+                  }
                   className="w-4 h-4 text-purple-600 border-slate-300 rounded focus:ring-purple-500"
                 />
               </th>
@@ -157,43 +220,56 @@ function CategoryTable() {
                     {category.name}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    <img
-                      src={path + category.image}
-                      className="h-10 w-10 rounded-xl object-cover border border-slate-200 shadow-sm"
-                    />
+                    {category.image ? (
+                      <img
+                        src={`${path}${category.image}`}
+                        alt={category.name}
+                        className="h-10 w-10 rounded-xl object-cover border border-slate-200 shadow-sm"
+                      />
+                    ) : (
+                      <span className="text-xs text-slate-400">No image</span>
+                    )}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-500">
                     {category.order}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    {/* Dynamic Glowing Status Badge */}
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide transition-all ${category.status
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-rose-100 text-rose-800"
-                        }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide transition-all ${
+                        category.status
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
                     >
                       <span
-                        className={`w-1.5 h-1.5 rounded-full ${category.status ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
-                          }`}
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          category.status
+                            ? 'bg-emerald-500 animate-pulse'
+                            : 'bg-rose-500'
+                        }`}
                       />
-                      {category.status ? "Active" : "Deactive"}
+                      {category.status ? 'Active' : 'Deactive'}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
-                    <button
-                      type="button"
-                      className="inline-flex items-center justify-center p-2 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-xl transition-all shadow-sm active:scale-90 cursor-pointer"
-                      title="Edit Category"
-                    >
-                      <IoPencil size={15} />
-                    </button>
+                    <Link to={`/edit-category/${category._id}`}>
+                      <button
+                        type="button"
+                        className="inline-flex items-center justify-center p-2 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-xl transition-all shadow-sm active:scale-90 cursor-pointer"
+                        title="Edit Category"
+                      >
+                        <IoPencil size={15} />
+                      </button>
+                    </Link>
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={6} className="px-6 py-12 text-center text-slate-400 text-sm">
+                <td
+                  colSpan={6}
+                  className="px-6 py-12 text-center text-slate-400 text-sm"
+                >
                   No matching categories found in database setup.
                 </td>
               </tr>
@@ -201,8 +277,10 @@ function CategoryTable() {
           </tbody>
         </table>
       </div>
+
+      <ToastContainer />
     </div>
   );
 }
 
-export default CategoryTable; 
+export default CategoryTable;

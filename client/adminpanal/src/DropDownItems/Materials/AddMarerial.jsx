@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
 
 const AddMaterial = () => {
   const [materialName, setMaterialName] = useState("");
@@ -6,6 +8,8 @@ const AddMaterial = () => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
+  const apibaseurl = import.meta.env.VITE_APIBASEURL;
+  const navigate = useNavigate();
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -23,24 +27,17 @@ const AddMaterial = () => {
       setLoading(true);
       setMessage("");
 
-      const res = await fetch("/api/materials", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(newMaterial),
-      });
+      const res = await axios.post(`${apibaseurl}admin/material/create`, newMaterial);
+      const data = res.data;
 
-      if (!res.ok) {
-        throw new Error("Failed to add material");
+      if (data.status) {
+        setMessage(`✅ Material "${materialName}" added successfully!`);
+        setMaterialName("");
+        setOrder("");
+        setTimeout(() => {
+          navigate("/view-material");
+        }, 1200);
       }
-
-      const data = await res.json();
-      setMessage(`✅ Material "${data.name}" added successfully!`);
-
-      // Reset form
-      setMaterialName("");
-      setOrder("");
     } catch (error) {
       console.error(error);
       setMessage("❌ Error adding material. Please try again.");

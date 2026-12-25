@@ -1,22 +1,13 @@
-let express = require("express")
-const materialController = require("../../controller/admin/materialController")
-let materialRoutes = express.Router()
+const express = require("express");
+const materialController = require("../../controller/admin/materialController");
+const materialRoutes = express.Router();
 
-//http://localhost:8000/admin/material/create
+materialRoutes.post("/create", materialController.create);
+materialRoutes.get("/view", materialController.view);
+materialRoutes.get("/details/:id", materialController.details);
+materialRoutes.put("/update/:id", materialController.put);
+materialRoutes.delete("/delete/:id", materialController.delete);
+materialRoutes.post("/multidelete", materialController.multiDelete);
+materialRoutes.post("/changestatus", materialController.changestatus);
 
-materialRoutes.post('/create',materialController.create)
-
-
-//http://localhost:8000/admin/material/view
-
-materialRoutes.get('/view',materialController.view)
-
-//http://localhost:8000/admin/material/delete
-
-materialRoutes.delete('/delete',materialController.delete)
-
-//http://localhost:8000/admin/material/update
-materialRoutes.put('/update',materialController.put)
-
-
-module.exports=materialRoutes
+module.exports = materialRoutes;

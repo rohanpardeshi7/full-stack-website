@@ -5,49 +5,58 @@ import { toast, ToastContainer } from 'react-toastify';
 
 const AddCategory = () => {
   const [file, setFile] = useState(null);
-  const [error, setError] = useState(null)
-  let navigate = useNavigate()
+  const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
-  let apibaseurl = import.meta.env.VITE_APIBASEURL
+  const apibaseurl = import.meta.env.VITE_APIBASEURL;
 
   const handleDrop = (e) => {
     e.preventDefault();
     const droppedFile = e.dataTransfer.files[0];
-    setFile(droppedFile);
+    if (droppedFile) {
+      setFile(droppedFile);
+    }
   };
 
   const handleFileChange = (e) => {
-    setFile(e.target.files[0]);
+    const selectedFile = e.target.files[0];
+    if (selectedFile) {
+      setFile(selectedFile);
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    let formData = new FormData(e.target)
-    axios.post(`${apibaseurl}category/create`, formData)
-        .then((res) => res.data)
-        .then((finalres) => {
-          if (finalres.status) {
-            // add
-            setError(null)
-            toast.success("Category Added")
-            setTimeout(() => {
-              navigate("/view-parent-category")
-            }, 2000);
+    setLoading(true);
 
-          } else {
-            setError(finalres.error)
-          }
-        })
-        .catch((err) => {
-        // 💡 FIX: HTTP Status 400 Bad Request error catch yahan handle hua
-        if (err.response && err.response.data && err.response.data.error) {
-          setError(err.response.data.error);
-        } else {
-          toast.error("Something went wrong on server!");
-        }
-      });
-  
+    const formData = new FormData(e.target);
+    if (file) {
+      formData.set('image', file);
+    }
+
+    try {
+      const res = await axios.post(`${apibaseurl}admin/category/create`, formData);
+      const finalres = res.data;
+
+      if (finalres.status) {
+        setError(null);
+        toast.success('Category Added');
+        setTimeout(() => {
+          navigate('/view-parent-category');
+        }, 1500);
+      } else {
+        setError(finalres.error || {});
+      }
+    } catch (err) {
+      if (err.response && err.response.data && err.response.data.error) {
+        setError(err.response.data.error);
+      } else {
+        toast.error('Something went wrong on server!');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -61,6 +70,7 @@ const AddCategory = () => {
         <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Category Image */}
           <div>
+            {error?.image && <span className="text-red-500 text-sm block mb-1">{error.image}</span>}
             <label className="block font-semibold mb-1">Category Image</label>
             <div
               onDrop={handleDrop}
@@ -68,7 +78,9 @@ const AddCategory = () => {
               className="border border-dashed border-gray-400 rounded w-full h-60 flex items-center justify-center text-gray-400 text-sm cursor-pointer"
               onClick={() => document.getElementById('fileInput').click()}
             >
-              {file ? file.name : (
+              {file ? (
+                file.name
+              ) : (
                 <div className="text-center">
                   <svg
                     className="mx-auto mb-2 h-6 w-6 text-gray-400"
@@ -92,6 +104,7 @@ const AddCategory = () => {
               type="file"
               id="fileInput"
               name="image"
+              accept="image/*"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -100,9 +113,7 @@ const AddCategory = () => {
           {/* Category Name & Order */}
           <div className="space-y-4">
             <div>
-              {
-            error?.name && <span className="text-red-500">{error.name}</span>
-          }
+              {error?.name && <span className="text-red-500 text-sm block mb-1">{error.name}</span>}
               <label className="block font-semibold mb-1">Category Name</label>
               <input
                 type="text"
@@ -113,9 +124,7 @@ const AddCategory = () => {
               />
             </div>
             <div>
-                  {
-            error?.order && <span className="text-red-500">{error.order}</span>
-          }
+              {error?.order && <span className="text-red-500 text-sm block mb-1">{error.order}</span>}
               <label className="block font-semibold mb-1">Order</label>
               <input
                 type="number"
@@ -132,9 +141,10 @@ const AddCategory = () => {
         <div className="px-4 pb-4">
           <button
             type="submit"
-            className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded"
+            disabled={loading}
+            className="bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white px-4 py-2 rounded cursor-pointer"
           >
-            Add Category
+            {loading ? 'Adding...' : 'Add Category'}
           </button>
         </div>
       </form>

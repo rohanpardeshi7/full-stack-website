@@ -12,47 +12,85 @@ const adminModel = require("./App/models/adminModel");
 const app = express();
 const saltRounds = 10;
 
-// 1. CORS
+// Render / Cloudflare proxy headers
+app.set("trust proxy", 1);
+
+// 1. CORS (preflight OPTIONS + PATCH included)
 app.use(
   cors({
-    origin: "*",
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    origin: [
+      "http://localhost:5173",
+      "https://full-stack-website-bice.vercel.app",
+    ],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true,
   })
 );
+app.options("*", cors());
 
-// 2. Body Parsers (Both JSON & Form Data)
+// 2. Body Parsers (JSON & Form Data)
 app.use(express.json());
-app.use(express.urlencoded({ extended: true })); // <-- Ye line missing thi
+app.use(express.urlencoded({ extended: true }));
 
 // 3. Static Files
-app.use("/uploads/category", express.static(path.join(__dirname, "uploads/category")));
-app.use("/uploads/subCategory", express.static(path.join(__dirname, "uploads/subCategory")));
-app.use("/uploads/subSubCategory", express.static(path.join(__dirname, "uploads/subSubCategory")));
-app.use("/uploads/product", express.static(path.join(__dirname, "uploads/product")));
+const uploadFolders = [
+  "category",
+  "subCategory",
+  "subSubCategory",
+  "product",
+];
+uploadFolders.forEach((folder) => {
+  app.use(
+    `/uploads/${folder}`,
+    express.static(path.join(__dirname, `uploads/${folder}`))
+  );
+});
 
-// 4. Routes
+// 4. Health Check (useful for Render uptime checks)
+app.get("/health", (req, res) => {
+  res.status(200).json({ status: "ok" });
+});
+
+// 5. Routes
 app.use("/admin", adminRoutes);
 app.use("/web", webRoutes);
 
-// 5. Server Initialization
+// 6. 404 Handler
+app.use((req, res) => {
+  res.status(404).json({
+    status: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// 7. Global Error Handler
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err.message);
+  res.status(err.status || 500).json({
+    status: false,
+    message: err.message || "Internal Server Error",
+  });
+});
+
+// 8. Server Initialization
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, async () => {
   try {
     await dbConnection();
-    console.log(` Server running on port ${PORT}`);
+    console.log(`Server running on port ${PORT}`);
 
-    const checkData = await adminModel.findOne();
-    if (!checkData) {
+    const existingAdmin = await adminModel.findOne();
+    if (!existingAdmin && process.env.ADMINMAIL && process.env.ADMINPASSWORD) {
       const hash = bcrypt.hashSync(process.env.ADMINPASSWORD, saltRounds);
       await adminModel.create({
         email: process.env.ADMINMAIL,
         password: hash,
       });
-      console.log("✅ Default admin created");
+      console.log("Default admin created");
     }
   } catch (error) {
-    console.error(" Connection error:", error.message);
+    console.error("Connection error:", error.message);
   }
 });

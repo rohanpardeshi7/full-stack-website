@@ -50,8 +50,8 @@ let storage = multer.diskStorage({
     productRoute.get('/color', productController.color )
     productRoute.get('/material', productController.material )
 productRoute.delete("/delete/:id", productController.delete);
-
-
+productRoutes.post("/multidelete", productController.multiDelete);
+productRoutes.post("/changestatus", productController.changestatus);
 
 
     module.exports =  productRoute

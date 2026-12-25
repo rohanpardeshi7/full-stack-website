@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 import { IoFilter, IoPencil } from 'react-icons/io5';
-import { FiSearch, FiTrash2, FiToggleLeft } from 'react-icons/fi';
+import { FiSearch, FiTrash2, FiToggleLeft, FiPlus } from 'react-icons/fi';
+import { ToastContainer, toast } from 'react-toastify';
 
 function SubSubCategoryTable() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -10,42 +12,52 @@ function SubSubCategoryTable() {
   const [ids, setIds] = useState([]);
   const [path, setPath] = useState('');
 
-  let apibaseurl = import.meta.env.VITE_APIBASEURL;
+  const apibaseurl = import.meta.env.VITE_APIBASEURL;
 
-  // Fetch API Data
-  const getSubSubCategory = () => {
+  const getSubSubCategory = useCallback(() => {
     if (!apibaseurl) {
-      setData(dummyCategories);
+      setData([]);
       return;
     }
 
-    axios.get(`${apibaseurl}subSubcategory/view`)
+    axios
+      .get(`${apibaseurl}admin/subSubcategory/view`)
       .then((res) => res.data)
       .then((finalRes) => {
-        if (finalRes.status) {
+        if (finalRes?.status) {
           setData(Array.isArray(finalRes.data) ? finalRes.data : []);
           setPath(finalRes.path || '');
+          setIds([]);
         } else {
-          setData(dummyCategories);
+          setData([]);
         }
       })
       .catch((err) => {
-        console.error("Error fetching Sub Sub Categories:", err);
-        setData(dummyCategories);
+        console.error('Error fetching Sub Sub Categories:', err);
+        setData([]);
       });
-  };
+  }, [apibaseurl]);
 
   useEffect(() => {
     getSubSubCategory();
-  }, []);
+  }, [getSubSubCategory]);
 
-  // Multi-Select Checkbox Handlers
+  const filteredData = data.filter((item) => {
+    const parentName = item.parant?.name || item.parentCategoryName || '';
+    const subName = item.subCategory?.name || item.subCategoryName || '';
+    const name = item.name || item.categoryName || '';
+
+    return `${parentName} ${subName} ${name}`
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase());
+  });
+
   const getCheckValue = (e) => {
-    let checkValue = e.target.value;
+    const checkValue = e.target.value;
     if (e.target.checked) {
-      setIds([...ids, checkValue]);
+      setIds((prev) => [...prev, checkValue]);
     } else {
-      setIds(ids.filter((v) => v !== checkValue));
+      setIds((prev) => prev.filter((v) => v !== checkValue));
     }
   };
 
@@ -57,20 +69,55 @@ function SubSubCategoryTable() {
     }
   };
 
-  // Filter Data Logic
-  const filteredData = data.filter((item) => {
-    const parentName = item.parant?.name || item.parentCategoryName || '';
-    const subName = item.subCategory?.name || item.subCategoryName || '';
-    const name = item.name || item.categoryName || '';
+  const handleStatusChange = () => {
+    if (!ids.length) {
+      toast.warning('Please select at least one sub sub category');
+      return;
+    }
 
-    return `${parentName} ${subName} ${name}`
-      .toLowerCase()
-      .includes(searchTerm.toLowerCase());
-  });
+    axios
+      .post(`${apibaseurl}admin/subSubcategory/changestatus`, { ids })
+      .then((res) => res.data)
+      .then((finalRes) => {
+        if (finalRes?.status) {
+          toast.success('Sub sub category status updated');
+          getSubSubCategory();
+        }
+      })
+      .catch((err) => {
+        console.error('Error updating status:', err);
+        toast.error('Failed to update status');
+      });
+  };
+
+  const handleBulkDelete = () => {
+    if (!ids.length) {
+      toast.warning('Please select at least one sub sub category');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete ${ids.length} selected sub sub category(s)?`
+    );
+    if (!confirmed) return;
+
+    axios
+      .post(`${apibaseurl}admin/subSubcategory/multidelete`, { ids })
+      .then((res) => res.data)
+      .then((finalRes) => {
+        if (finalRes?.status) {
+          toast.success('Selected sub sub categories deleted');
+          getSubSubCategory();
+        }
+      })
+      .catch((err) => {
+        console.error('Error deleting sub sub categories:', err);
+        toast.error('Failed to delete sub sub categories');
+      });
+  };
 
   return (
     <div className="max-w-9xl mx-auto bg-white border border-slate-200 rounded-2xl shadow-xl mt-6 overflow-hidden select-none">
-
       {/* Dynamic Search / Filter Bar */}
       {showSearch && (
         <div className="bg-slate-50 p-4 border-b border-slate-100 transition-all duration-300">
@@ -91,11 +138,21 @@ function SubSubCategoryTable() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-slate-900 text-white px-6 py-4 gap-4">
         <div>
           <h2 className="text-xl font-bold tracking-tight">View Sub Sub Category List 📂</h2>
-          <p className="text-xs text-slate-400 mt-0.5">Manage sub sub category items and hierarchies</p>
+          <p className="text-xs text-slate-400 mt-0.5">
+            Manage sub sub category items and hierarchies
+          </p>
         </div>
 
         {/* Action Buttons Header */}
         <div className="flex items-center flex-wrap gap-2.5 w-full sm:w-auto justify-end">
+          <Link
+            to="/add-sub-sub-category"
+            className="flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95"
+          >
+            <FiPlus size={14} />
+            Add Sub Sub Category
+          </Link>
+
           <button
             type="button"
             onClick={() => setShowSearch(!showSearch)}
@@ -107,6 +164,7 @@ function SubSubCategoryTable() {
 
           <button
             type="button"
+            onClick={handleStatusChange}
             className="flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
           >
             <FiToggleLeft size={14} />
@@ -115,6 +173,7 @@ function SubSubCategoryTable() {
 
           <button
             type="button"
+            onClick={handleBulkDelete}
             className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-all active:scale-95 cursor-pointer"
           >
             <FiTrash2 size={14} />
@@ -193,9 +252,15 @@ function SubSubCategoryTable() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm">
                       <img
-                        src={item.image ? `${path}${item.image}` : (item.imageUrl || 'https://via.placeholder.com/40')}
-                        alt={item.name}
-                        onError={(e) => { e.target.src = 'https://via.placeholder.com/40'; }}
+                        src={
+                          item.image
+                            ? `${path}${item.image}`
+                            : item.imageUrl || 'https://via.placeholder.com/40'
+                        }
+                        alt={item.name || item.categoryName}
+                        onError={(e) => {
+                          e.currentTarget.src = 'https://via.placeholder.com/40';
+                        }}
                         className="h-10 w-10 rounded-xl object-cover border border-slate-200 shadow-sm"
                       />
                     </td>
@@ -206,26 +271,28 @@ function SubSubCategoryTable() {
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tracking-wide transition-all ${
                           isStatusActive
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-rose-100 text-rose-800"
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-rose-100 text-rose-800'
                         }`}
                       >
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            isStatusActive ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                            isStatusActive ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'
                           }`}
                         />
-                        {isStatusActive ? "Active" : "Deactive"}
+                        {isStatusActive ? 'Active' : 'Deactive'}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center text-sm">
-                      <button
-                        type="button"
-                        className="inline-flex items-center justify-center p-2 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-xl transition-all shadow-sm active:scale-90 cursor-pointer"
-                        title="Edit Sub Sub Category"
-                      >
-                        <IoPencil size={15} />
-                      </button>
+                      <Link to={`/edit-sub-sub-category/${item._id}`}>
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center p-2 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-xl transition-all shadow-sm active:scale-90 cursor-pointer"
+                          title="Edit Sub Sub Category"
+                        >
+                          <IoPencil size={15} />
+                        </button>
+                      </Link>
                     </td>
                   </tr>
                 );
@@ -240,6 +307,8 @@ function SubSubCategoryTable() {
           </tbody>
         </table>
       </div>
+
+      <ToastContainer />
     </div>
   );
 }
