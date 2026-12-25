@@ -1,6 +1,7 @@
 const express = require("express");
 const cors = require("cors");
 const bcrypt = require("bcrypt");
+const fs = require("fs");
 const path = require("path");
 require("dotenv").config();
 
@@ -15,25 +16,31 @@ const saltRounds = 10;
 // Render / Cloudflare proxy headers
 app.set("trust proxy", 1);
 
-// 1. CORS (preflight OPTIONS + PATCH included)
+// 1. CORS (preflight OPTIONS + PATCH included via cors middleware)
+const allowedOrigins = [
+  "http://localhost:5173",
+  "https://full-stack-website-bice.vercel.app",
+];
+
 app.use(
   cors({
-    origin: [
-      "http://localhost:5173",
-      "https://full-stack-website-bice.vercel.app",
-    ],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
   })
 );
-app.options("*", cors());
 
 // 2. Body Parsers (JSON & Form Data)
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// 3. Static Files
+// 3. Static Files + ensure upload directories exist
 const uploadFolders = [
   "category",
   "subCategory",
@@ -41,10 +48,9 @@ const uploadFolders = [
   "product",
 ];
 uploadFolders.forEach((folder) => {
-  app.use(
-    `/uploads/${folder}`,
-    express.static(path.join(__dirname, `uploads/${folder}`))
-  );
+  const dirPath = path.join(__dirname, "uploads", folder);
+  fs.mkdirSync(dirPath, { recursive: true });
+  app.use(`/uploads/${folder}`, express.static(dirPath));
 });
 
 // 4. Health Check (useful for Render uptime checks)
